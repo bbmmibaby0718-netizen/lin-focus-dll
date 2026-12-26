@@ -1081,10 +1081,12 @@ def collect_partner_rows(duration=0.08, expected_count=None, hwnd=None):
         meta["error"] = "取得程序 PID 失敗。"
         return [], meta
     meta["pid"] = pid.value
-    # --- 優先走 32-bit DLL Hook 共享記憶體直讀（零猜測、精準 Y 座標）---
+    dll_status = "未啟用"
     try:
         import dll_bridge
-        if dll_bridge.ensure_hook_injected(pid.value):
+        if not dll_bridge.ensure_hook_injected(pid.value):
+            dll_status = "DLL注入失敗"
+        else:
             hooked = dll_bridge.read_hooked_rows(pid.value)
             if hooked:
                 meta["candidates"] = [0xD1100000]
@@ -1094,8 +1096,11 @@ def collect_partner_rows(duration=0.08, expected_count=None, hwnd=None):
                 meta["order_method"] = "DLL畫字直讀（精準Y）"
                 meta["transitions"] = [r["name"] for r in hooked]
                 return hooked, meta
-    except Exception:
-        pass
+            dll_status = "DLL已注入(0列)"
+    except Exception as e:
+        dll_status = f"DLL異常:{e}"
+    _record_focus_diag(f"DLL狀態={dll_status}")
+
     handle = kernel32.OpenProcess(
 
         PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid.value)
