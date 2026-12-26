@@ -1,0 +1,44 @@
+name: Build LIN-R (32-bit DLL Hook)
+
+on:
+  push:
+    branches: [ "dll-hook-test" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 MinGW 32-bit
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW32
+          install: mingw-w64-i686-gcc
+
+      - name: Compile 32-bit partner_hook.dll
+        run: |
+          gcc -shared -O2 -o partner_hook.dll partner_hook.c -lgdi32 -luser32
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        shell: pwsh
+        with:
+          python-version: '3.11'
+
+      - name: Build single-file LIN-R.exe
+        shell: pwsh
+        run: |
+          pip install pyinstaller
+          pyinstaller --noconfirm --onefile --windowed --name "LIN-R" --icon "LIN-R.ico" --add-data "LIN-R.ico;." --add-data "partner_hook.dll;." lin_focus.py
+
+      - name: Upload LIN-R.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LIN-R-DLL-Hook-Test
+          path: dist/LIN-R.exe
